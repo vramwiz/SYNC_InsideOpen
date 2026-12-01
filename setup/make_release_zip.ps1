@@ -3,8 +3,7 @@
     [string]$XxhsumPath
 )
 
-# SYNC_AquaFX/setupを継承。既存のInsideOpen本番AUF2を梱包し、末尾バージョンのハッシュを更新する。
-# ビルド・ホスト起動・ネットワークへの公開は行わない。
+# 既存のRelease AUF2の複製と同梱文書からZIPを作り、カタログの配布ハッシュを更新する。
 # Copyright (c) 2026 VRAMの魔術師 / SPDX-License-Identifier: GPL-3.0-only
 $ErrorActionPreference = 'Stop'
 $packageName = 'SYNC_InsideOpen'
@@ -62,11 +61,16 @@ try {
         $copyEntry[0].to -cne "{pluginsDir}/$packageName") {
         throw 'The catalog install paths must match the ZIP root and plugin directory.'
     }
+    $deleteEntries = @($entry.installer.uninstall)
+    if ($deleteEntries.Count -ne 1 -or $deleteEntries[0].action -cne 'delete' -or
+        $deleteEntries[0].path -cne "{pluginsDir}/$packageName") {
+        throw 'The catalog must uninstall only the dedicated plugin directory.'
+    }
     if (@($entry.version).Count -eq 0) { throw 'The catalog must contain a release version.' }
     if ($entry.version[0].version -cne 'v1.0.0') {
         throw 'The first public InsideOpen version must be v1.0.0.'
     }
-    $version = $catalog[0].version[-1]
+    $version = $entry.version[-1]
     $releaseDate = [datetime]::MinValue
     if ([string]::IsNullOrWhiteSpace($version.version) -or
         @($entry.version | Where-Object version -ceq $version.version).Count -ne 1 -or
@@ -84,16 +88,14 @@ try {
         throw 'The AUF2 XXH3_128 must be empty or contain exactly 32 hexadecimal digits.'
     }
 
-    # 自プロジェクトのバージョン表示が埋め込まれた本体だけを梱包する。
-$bytes = [IO.File]::ReadAllBytes($pluginPath)
-$identifier = "内部開閉演出 / $packageName $($version.version)" + [char]0
-if (-not ([Text.Encoding]::Unicode.GetString($bytes).Contains($identifier) -or
-    ($bytes.Length -gt 1 -and [Text.Encoding]::Unicode.GetString($bytes, 1, $bytes.Length - 1).Contains($identifier)))) {
-    throw "The AUF2 must identify itself as $packageName $($version.version)."
-}
-
-# Hash the same AUF2 bytes that will go into the ZIP.
+    # 版の確認・ハッシュ計算・ZIPへの格納に同じAUF2の複製を使う。
     Copy-Item -LiteralPath $pluginPath -Destination $tempPlugin
+    $bytes = [IO.File]::ReadAllBytes($tempPlugin)
+    $identifier = "内部開閉演出 / $packageName $($version.version)" + [char]0
+    if (-not ([Text.Encoding]::Unicode.GetString($bytes).Contains($identifier) -or
+        ($bytes.Length -gt 1 -and [Text.Encoding]::Unicode.GetString($bytes, 1, $bytes.Length - 1).Contains($identifier)))) {
+        throw "The AUF2 must identify itself as $packageName $($version.version)."
+    }
     $hashOutput = & $XxhsumPath -H128 --tag $tempPlugin
     if ($LASTEXITCODE -ne 0 -or ($hashOutput -join "`n") -notmatch ' = ([0-9a-f]{32})\s*\z') {
         throw 'Could not calculate the AUF2 XXH3-128 hash.'
@@ -109,24 +111,27 @@ if (-not ([Text.Encoding]::Unicode.GetString($bytes).Contains($identifier) -or
     # 開発用と配布用で同じライセンス配置を使用する。
     $notices = [IO.File]::ReadAllText((Join-Path $projectDir 'COMPONENT_NOTICES.md'))
     [IO.File]::WriteAllText($tempNotices, $notices, [Text.UTF8Encoding]::new($false))
-    # ルートREADMEを配布用にも使用する。画像はソース公開先を参照し、ZIP内の不足リンクを避ける。
+    # 配布版READMEの画像はこのバージョンのGitタグに固定する。
     $readme = [IO.File]::ReadAllText((Join-Path $projectDir 'README.md'))
-    $readme = $readme.Replace('](Sample/', "](https://raw.githubusercontent.com/vramwiz/$packageName/main/Sample/")
+    $readme = $readme.Replace('](Sample/', "](https://raw.githubusercontent.com/vramwiz/$packageName/$($version.version)/Sample/")
     [IO.File]::WriteAllText($tempReadme, $readme, [Text.UTF8Encoding]::new($false))
     foreach ($file in $packageFiles.Values) {
         if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw "Package file not found: $file" }
     }
-    # 製品専用フォルダーだけをアンインストール対象にする。
-    $deleteEntries = @($entry.installer.uninstall)
-    if ($deleteEntries.Count -ne 1 -or $deleteEntries[0].action -cne 'delete' -or
-        $deleteEntries[0].path -cne "{pluginsDir}/$packageName") {
-        throw 'The catalog must uninstall only the dedicated plugin directory.'
-    }    $zip = [IO.Compression.ZipFile]::Open($tempZip, [IO.Compression.ZipArchiveMode]::Create)
+    $archiveTime = [DateTimeOffset]::new($releaseDate, [TimeSpan]::Zero)
+    $zip = [IO.Compression.ZipFile]::Open($tempZip, [IO.Compression.ZipArchiveMode]::Create)
     try {
         foreach ($file in $packageFiles.GetEnumerator()) {
-            [IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
-                $zip, $file.Value, "$packageName/$($file.Key)", [IO.Compression.CompressionLevel]::Optimal
-            ) | Out-Null
+            $zipEntry = $zip.CreateEntry("$packageName/$($file.Key)",
+                [IO.Compression.CompressionLevel]::Optimal)
+            $zipEntry.LastWriteTime = $archiveTime
+            $entryStream = $zipEntry.Open()
+            try {
+                $inputStream = [IO.File]::OpenRead($file.Value)
+                try { $inputStream.CopyTo($entryStream) }
+                finally { $inputStream.Dispose() }
+            }
+            finally { $entryStream.Dispose() }
         }
     }
     finally { $zip.Dispose() }

@@ -27,6 +27,7 @@ type
   private
     FWidth, FHeight: Integer;
     FWallPass: Boolean;
+    // 壁の画素は寸法や設定が変わるまで保持する。FRawは現在の蓋を含む合成用。
     FWalls, FRaw: TInsidePixels;
     FDepth: TArray<Single>;
     function Project(const Vertex: TInsideVertex): TInsideProjected;
@@ -35,6 +36,7 @@ type
     // 内壁を描く前に寸法を設定する。蓋の描画ではキャッシュ済みの壁を遮蔽物に使う。
     procedure BeginWalls(Width, Height: Integer);
     procedure BeginLid;
+    // モデル上の頂点を投影し、現在の壁または蓋のバッファに合成する。
     procedure DrawTriangle(const A, B, C: TInsideVertex; const Surface: TInsideSurface);
     procedure DrawQuad(const A, B, C, D: TInsideVertex; const Surface: TInsideSurface);
     // 照明と輪郭のカバレッジを反映したストレートアルファ画像を出力する。
@@ -64,6 +66,7 @@ type
   PTexture = ^TTexture;
 
 var
+  // DLL読み込み時に生成し、以後の描画では共有の読み取り専用テーブルとして扱う。
   Textures: array[TInsideMaterial, TInsideDetail] of TTexture;
 
 procedure MakeTextures;
@@ -215,6 +218,7 @@ begin
         InvZ := L0 * A.InvZ + L1 * B.InvZ + L2 * C.InvZ;
         if InvZ > FDepth[Index] then
         begin
+          // 逆深度で補正し、蓋が回転しても紙目が面の上でずれないようにする。
           Depth := 1 / InvZ;
           U := (L0 * A.UOverZ + L1 * B.UOverZ + L2 * C.UOverZ) * Depth;
           V := (L0 * A.VOverZ + L1 * B.VOverZ + L2 * C.VOverZ) * Depth;
@@ -286,6 +290,7 @@ begin
         ((FRaw[I - 1].A <> P.A) or (FRaw[I + 1].A <> P.A) or
           (FRaw[I - FWidth].A <> P.A) or (FRaw[I + FWidth].A <> P.A)) then
       begin
+        // 不透明なサンプルでRGBを正規化し、透明側の黒が輪郭に混ざるのを防ぐ。
         Coverage := (P.A div 255) * 159;
         SumR := P.R * Coverage;
         SumG := P.G * Coverage;

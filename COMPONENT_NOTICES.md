@@ -2,9 +2,9 @@
 
 内部開閉演出（SYNC_InsideOpen） Copyright (c) 2026 VRAMの魔術師
 
-本体は GNU General Public License v3.0（GPL-3.0-only）です。全文は [LICENSE](LICENSE) を参照してください。
+プラグイン本体と付属の配布スクリプトは GNU General Public License v3.0（GPL-3.0-only）で配布します。ライセンス全文とソースコードは公開リポジトリにあります。[LICENSE](LICENSE) · [ソースコード](https://github.com/vramwiz/SYNC_InsideOpen)
 
-AviUtl2との接続には、VRAMの魔術師が作成したDelphi用SDKを使用しています。
+AviUtl2 との接続には、VRAMの魔術師が作成した Delphi 用 SDK を使用しています。描画例は本プラグインの出力で、外部の画像素材は含みません。
 
 ## 継承元
 

@@ -19,6 +19,7 @@ type
   TInsideShape = record
     Kind: TInsideKind;
     Profile: TInsideProfile;
+    // 半寸法は投影面上の座標で、画面高さの半分を1とする。
     HalfW, HalfH, Aspect, Depth, WallRange: Single;
     Colors: TInsideColors;
     BodyMaterial, LidMaterial: TInsideMaterial;
@@ -57,6 +58,7 @@ begin
   for Slot := Low(TInsideColorSlot) to High(TInsideColorSlot) do
     Result.Colors[Slot] := TintColor(Result.Profile.Colors[Slot], Settings.Tints[Slot]);
 
+  // 円の半径は画面の短辺を基準にして、縦横比が変わっても円形を保つ。
   Ratio := Min(Aspect, 1);
   if Result.Profile.Contour = icRectangle then
   begin
@@ -109,6 +111,7 @@ var
     T, Scale: Single;
   begin
     T := (ScreenScale - 1) / (NearScale - 1);
+    // 開口枠の投影位置を保ちつつ、手前へ向かう壁の深さを調整する。
     Result.Z := INSIDE_FOCAL / (1 + WallDepth * T);
     Scale := ScreenScale * Result.Z / INSIDE_FOCAL;
     Result.X := Shape.Outline[Index].X * Scale;

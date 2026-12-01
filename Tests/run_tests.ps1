@@ -3,6 +3,9 @@
     [string]$PreviewPath
 )
 
+# Copyright (c) 2026 VRAMの魔術師
+# SPDX-License-Identifier: GPL-3.0-only
+# 検査用EXEを作り、指定された本番AUF2のエクスポートと描画を確認する。
 $ErrorActionPreference = 'Stop'
 $PluginPath = (Resolve-Path -LiteralPath $PluginPath).Path
 if ($PreviewPath) { $PreviewPath = [IO.Path]::GetFullPath($PreviewPath) }

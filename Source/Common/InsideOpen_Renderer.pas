@@ -46,11 +46,13 @@ function TInsideRenderer.Render(Width, Height: Integer; Seconds: Double;
 var
   Progress, LidProgress, Illumination: Single;
 begin
+  // 明るさは経過時間に、蓋の位置は経過時間と目標の開き具合に従う。
   Progress := OpeningProgress(Seconds, Settings.Delay, Settings.Duration);
   LidProgress := Progress * Settings.OpenAmount;
   if not FReady or (Width <> FWidth) or (Height <> FHeight) or
     not SameAppearance(Settings, FSettings) then
   begin
+    // 再生成に失敗した場合、途中のバッファを次回に再利用しない。
     FOutputReady := False;
     FReady := False;
     FShape := MakeInsideShape(Settings, Width / Height);

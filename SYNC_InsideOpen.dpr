@@ -36,6 +36,7 @@ procedure UninitializePlugin; cdecl;
 begin
 end;
 
+// AviUtl2のSDK形式で最低対応バージョンを返す。
 function RequiredVersion: Cardinal; cdecl;
 begin
   Result := INSIDEOPEN_REQUIRED_VERSION;

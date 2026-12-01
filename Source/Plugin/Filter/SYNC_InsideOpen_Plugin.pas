@@ -73,6 +73,7 @@ begin
   Seconds := Video^.Object_^.Time;
   if IsNan(Seconds) or IsInfinite(Seconds) then Exit;
 
+  // 同じ配置のキャッシュを、ホストへの画素転送が終わるまで確保する。
   FLock.Acquire;
   try
     Pixels := FRenderer.Render(Width, Height, Seconds, ReadInsideOpenSettings);
@@ -117,6 +118,7 @@ function GetInsideOpenTable: PFILTER_PLUGIN_TABLE;
 begin
   if not TableReady then
   begin
+    // シーンに配置するオブジェクトとして、設定と描画資源の入口を登録する。
     SetupPluginTable(FILTER_FLAG_VIDEO or FILTER_FLAG_INPUT or FILTER_FLAG_USERDATA,
       '内部開閉演出', 'SYNC', '内部開閉演出 / SYNC_InsideOpen v1.0.0',
       InsideOpenVideo, nil);
